@@ -5,7 +5,7 @@ import Header from "@/components/Header"
 import StatAndFilter from "@/components/StatAndFilter"
 import TaskList from "@/components/TaskList"
 import TaskListPagination from "@/components/TaskListPagination"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { toast } from "sonner"
 import api from "@/lib/axios"
 import {visibleTaskLimit} from "@/lib/data"
@@ -29,9 +29,9 @@ export const HomePage = () => {
     const fetchTasks = async () => {
         try {
             const res = await api.get(`/tasks?filter=${datequery}`);
-            setActiveTasksCount(res.data.activeCount);
-            setCompletedTasksCount(res.data.completedCount);
-            setTasksBuffer(res.data.tasks);
+            setActiveTasksCount(res.data.activeCount || 0);
+            setCompletedTasksCount(res.data.completedCount || 0);
+            setTasksBuffer(res.data.tasks || []);
             console.log("Fetched tasks:", res.data);
         }
         catch (error) {
@@ -40,18 +40,18 @@ export const HomePage = () => {
         }
     };
 
-    const filterTasks = tasksBuffer.filter((task) => {
-        switch (filter) {
-            case "Active":
-                return task.status === "Active";
-            case "Completed":
-                return task.status === "Completed";
-            default:
-                return true;
-        }
-    });
+    const filterTasks = useMemo(() => {
+        const list = Array.isArray(tasksBuffer) ? tasksBuffer : [];
+        if (filter === "Active") return list.filter(t => t.status === "Active");
+        if (filter === "Completed") return list.filter(t => t.status === "Completed");
+        return list;
+    }, [tasksBuffer, filter]);
 
-    const visibleTasks = filterTasks.slice((page - 1) * visibleTaskLimit, page * visibleTaskLimit);
+    const visibleTasks = useMemo(() => {
+        const start = (page - 1) * visibleTaskLimit;
+        return filterTasks.slice(start, start + visibleTaskLimit);
+    }, [filterTasks, page]);
+    
     const totalPages = Math.ceil(filterTasks.length / visibleTaskLimit);
 
     const handleNextPage = () => {
@@ -72,9 +72,9 @@ export const HomePage = () => {
         }   
     };
 
-    if (visibleTasks.length === 0) {
-        handlePrevPage();
-    }
+    useEffect(() => {
+        if (page > 1 && visibleTasks.length === 0) setPage(p => Math.max(1, p - 1));
+    }, [visibleTasks.length, page]);
 
 	return (
         <div className="min-h-screen w-full bg-white relative">

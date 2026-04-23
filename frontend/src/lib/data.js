@@ -10,11 +10,11 @@ export const options = [
     label: "Today",
   },
   {
-    value: "Week",
+    value: "This Week",
     label: "This Week",
   },
   {
-    value: "Month",
+    value: "This Month",
     label: "This Month",
   },
   {
